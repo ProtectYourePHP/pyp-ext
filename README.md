@@ -5,7 +5,7 @@ licensing system. Files built with `pyp encode --require-ext` only run with this
 All other encoded files work without it; when installed, the loader detects it and uses its
 native helpers automatically - no code changes needed.
 
-> This repository is split from [`ProtectYourePHP/ProtectYourePHP`](https://github.com/ProtectYourePHP/ProtectYourePHP)
+> This repository is split from [`ProtectYourePHP/pyp-encoder`](https://github.com/ProtectYourePHP/pyp-encoder)
 > (`ext/`). Please open pull requests there.
 
 ## What it does (0.3)
@@ -145,7 +145,7 @@ uses it automatically. Licenses with MAC addresses then work on servers where `e
 
 `loader_api` 2 adds a `zend_compile_file` hook that decrypts PYP files in C, so decrypted
 source never reaches userland and OPcache can cache protected code. See
-[docs/native-extension.md](https://github.com/ProtectYourePHP/ProtectYourePHP/blob/main/docs/native-extension.md).
+[docs/native-extension.md](https://github.com/ProtectYourePHP/pyp-encoder/blob/main/docs/native-extension.md).
 
 ## Troubleshooting
 

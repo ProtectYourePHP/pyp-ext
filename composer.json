@@ -6,7 +6,7 @@
     "license": "MIT",
     "homepage": "https://github.com/ProtectYourePHP/pyp-ext",
     "support": {
-        "issues": "https://github.com/ProtectYourePHP/ProtectYourePHP/issues",
+        "issues": "https://github.com/ProtectYourePHP/pyp-encoder/issues",
         "source": "https://github.com/ProtectYourePHP/pyp-ext"
     },
     "require": {
