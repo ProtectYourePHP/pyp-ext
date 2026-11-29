@@ -224,11 +224,16 @@ install_packages() {
   [ -n "$PKG" ] || { warn "No apt/dnf/yum found - install manually: $*"; return 1; }
   [ "$OPT_DEPS" = 1 ] || { warn "Missing packages (not installed because of --no-deps): $*"; return 1; }
   confirm "Install the packages: $* ?" || return 1
+  local log=/tmp/pyp-install-packages.log rc=0
+  info "Installing $* (log: $log) ..."
+  if [ "$OPT_DRY" = 1 ]; then run "$PKG" install "$@"; return 0; fi
   case "$PKG" in
-    apt) run env DEBIAN_FRONTEND=noninteractive apt-get update -qq && run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" ;;
-    dnf) run dnf install -y -q "$@" ;;
-    yum) run yum install -y -q "$@" ;;
+    apt) { DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$@"; } > "$log" 2>&1 || rc=$? ;;
+    dnf) dnf install -y "$@" > "$log" 2>&1 || rc=$? ;;
+    yum) yum install -y "$@" > "$log" 2>&1 || rc=$? ;;
   esac
+  if [ "$rc" = 0 ]; then ok "installed $*"; else err "package installation failed - see $log"; fi
+  return "$rc"
 }
 
 ensure_toolchain() {
@@ -293,6 +298,7 @@ disable_ext() {  # php version
   local php="$1" v="$2" f
   if [ -f "/etc/php/$v/mods-available/pyp.ini" ] && command -v phpdismod >/dev/null 2>&1; then
     run phpdismod -v "$v" pyp; run rm -f "/etc/php/$v/mods-available/pyp.ini"
+    ok "disabled with phpdismod (cli, fpm and apache2 of PHP $v)"
   fi
   while read -r f; do
     [ -n "$f" ] || continue
@@ -308,7 +314,19 @@ disable_ext() {  # php version
 RESTART=()
 queue_restart() { local s; for s in "$@"; do [[ " ${RESTART[*]:-} " == *" $s "* ]] || RESTART+=("$s"); done; }
 
-unit_exists() { command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files --no-legend "$1.service" 2>/dev/null | grep -q .; }
+HAS_SYSTEMD=0
+[ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1 && HAS_SYSTEMD=1
+# a service exists as systemd unit or as SysV init script
+unit_exists() {
+  if [ "$HAS_SYSTEMD" = 1 ]; then systemctl list-unit-files --no-legend "$1.service" 2>/dev/null | grep -q . && return 0; fi
+  [ -x "/etc/init.d/$1" ]
+}
+svc() {  # restart|reload name
+  if [ "$HAS_SYSTEMD" = 1 ]; then systemctl "$1" "$2" >/dev/null 2>&1 && return 0; fi
+  if command -v service >/dev/null 2>&1; then service "$2" "$1" >/dev/null 2>&1 && return 0; fi
+  [ -x "/etc/init.d/$2" ] && "/etc/init.d/$2" "$1" >/dev/null 2>&1
+}
+svc_active() { if [ "$HAS_SYSTEMD" = 1 ]; then systemctl is-active --quiet "$1"; else pgrep -x "$1" >/dev/null 2>&1; fi; }
 
 queue_services() {  # kind version
   local kind="$1" v="$2" vv="${2/./}" c
@@ -323,9 +341,8 @@ queue_services() {  # kind version
     *) candidates=("php$v-fpm" "php-fpm" "php$vv-fpm") ;;
   esac
   for c in "${candidates[@]}"; do unit_exists "$c" && queue_restart "$c"; done
-  if [ "$kind" = aapanel ] && [ -x "/etc/init.d/php-fpm-$vv" ]; then queue_restart "initd:php-fpm-$vv"; fi
   # mod_php / FastCGI / LSAPI are part of the web server
-  for c in apache2 httpd lsws lshttpd; do unit_exists "$c" && systemctl is-active --quiet "$c" && queue_restart "reload:$c"; done
+  for c in apache2 httpd lsws lshttpd; do unit_exists "$c" && svc_active "$c" && queue_restart "reload:$c"; done
   return 0
 }
 
@@ -336,9 +353,11 @@ restart_services() {
   local s
   for s in "${RESTART[@]}"; do
     case "$s" in
-      reload:*) run systemctl reload "${s#reload:}" 2>/dev/null || run systemctl restart "${s#reload:}" || true; ok "reloaded ${s#reload:}" ;;
-      initd:*) run "/etc/init.d/${s#initd:}" restart >/dev/null || true; ok "restarted ${s#initd:}" ;;
-      *) if run systemctl restart "$s"; then ok "restarted $s"; else err "could not restart $s"; fi ;;
+      reload:*) s="${s#reload:}"
+        if [ "$OPT_DRY" = 1 ]; then run svc reload "$s"; elif svc reload "$s" || svc restart "$s"; then ok "reloaded $s"; else warn "could not reload $s - reload the web server yourself"; fi ;;
+      initd:*) s="${s#initd:}"
+        if [ "$OPT_DRY" = 1 ]; then run "/etc/init.d/$s" restart; elif "/etc/init.d/$s" restart >/dev/null 2>&1; then ok "restarted $s"; else warn "could not restart $s"; fi ;;
+      *) if [ "$OPT_DRY" = 1 ]; then run svc restart "$s"; elif svc restart "$s"; then ok "restarted $s"; else warn "could not restart $s - restart it yourself so PHP-FPM loads the extension"; fi ;;
     esac
   done
   if [ "$PANEL" = Plesk ] && command -v plesk >/dev/null 2>&1; then run plesk bin php_handler --reread >/dev/null 2>&1 || true; ok "Plesk PHP handlers re-read"; fi
