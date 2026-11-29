@@ -37,7 +37,7 @@ set -uo pipefail
 
 REPO="ProtectYourePHP/pyp-ext"
 MIN_PHP="8.1"
-SCRIPT_VERSION="1.0.1"
+SCRIPT_VERSION="1.0.2"
 
 # ---------------------------------------------------------------- options
 OPT_LIST=0; OPT_FORCE=0; OPT_UNINSTALL=0; OPT_DEPS=1; OPT_RESTART=1; OPT_YES=0; OPT_DRY=0; OPT_PREBUILT=0
@@ -249,8 +249,10 @@ ensure_toolchain() {
 
 # ---------------------------------------------------------------- enable / disable
 # Writes "extension=pyp.so" into the configuration that the CLI *and* PHP-FPM of this PHP read.
-ini_scan_dir() { "$1" "${PHPQ[@]}" --ini 2>/dev/null | sed -n 's/^Scan for additional .ini files in: *//p' | head -1; }
-ini_main() { "$1" "${PHPQ[@]}" --ini 2>/dev/null | sed -n 's/^Loaded Configuration File: *//p' | head -1; }
+# Asked from PHP itself instead of parsing "php --ini": its output differs between versions
+# (PHP 8.5 quotes the paths and rejects -d options in front of --ini).
+ini_scan_dir() { "$1" "${PHPQ[@]}" -r 'echo getenv("PHP_INI_SCAN_DIR") !== false ? getenv("PHP_INI_SCAN_DIR") : PHP_CONFIG_FILE_SCAN_DIR;' 2>/dev/null; }
+ini_main() { "$1" "${PHPQ[@]}" -r 'echo (string)php_ini_loaded_file();' 2>/dev/null; }
 
 # files (php.ini + scan dir) that already load pyp
 pyp_ini_files() {

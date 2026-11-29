@@ -39,6 +39,11 @@ jobs:
             flags: --source=.
             setup: echo "nothing to prepare"
             check: php -m | grep -qx pyp
+          - name: Official php:8.5-cli image (PHP 8.5 quotes the paths in "php --ini")
+            image: php:8.5-cli
+            flags: --source=.
+            setup: echo "nothing to prepare"
+            check: php -m | grep -qx pyp
           - name: Official php:8.4-cli image, prebuilt build instead of compiling
             image: php:8.4-cli
             flags: --prebuilt --version=0.3.0
