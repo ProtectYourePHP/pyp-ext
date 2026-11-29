@@ -53,7 +53,7 @@ update; it skips versions that are already current.
 sudo bash install.sh --list          # what is installed where
 sudo bash install.sh --yes           # non-interactive (installs build packages without asking)
 sudo bash install.sh --php=/opt/plesk/php/8.4/bin/php   # only one PHP
-sudo bash install.sh --version=0.3.0 --force            # a specific version
+sudo bash install.sh --version=0.3.1 --force            # a specific version
 sudo bash install.sh --uninstall
 sudo bash install.sh --help          # all options
 ```
@@ -74,13 +74,13 @@ php -i | grep extension_dir              # where extensions go
 ### 2a. Windows
 
 1. Download the zip matching your PHP from the [latest release](https://github.com/ProtectYourePHP/pyp-ext/releases/latest),
-   e.g. `php_pyp-0.3.0-8.4-nts-vs17-x86_64.zip`.
+   e.g. `php_pyp-0.3.1-8.4-nts-vs17-x86_64.zip`.
 2. Copy the DLL from the zip into your `extension_dir` (usually `C:\php\ext`) and **rename it to
-   `php_pyp.dll`** (in the zip it is called `php_pyp-0.3.0-8.4-nts-vs17-x86_64.dll`; PIE renames it automatically).
+   `php_pyp.dll`** (in the zip it is called `php_pyp-0.3.1-8.4-nts-vs17-x86_64.dll`; PIE renames it automatically).
 
    ```powershell
-   Expand-Archive php_pyp-0.3.0-8.4-nts-vs17-x86_64.zip -DestinationPath pyp
-   Copy-Item pyp\php_pyp-0.3.0-8.4-nts-vs17-x86_64.dll C:\php\ext\php_pyp.dll
+   Expand-Archive php_pyp-0.3.1-8.4-nts-vs17-x86_64.zip -DestinationPath pyp
+   Copy-Item pyp\php_pyp-0.3.1-8.4-nts-vs17-x86_64.dll C:\php\ext\php_pyp.dll
    ```
 
 3. Add to `php.ini`:
@@ -102,8 +102,8 @@ pie install protectyourephp/pyp-ext
 **Prebuilt** (`x86_64`, glibc, for PHP from the usual distro/ondrej/sury packages):
 
 ```bash
-tar -xzf php_pyp-0.3.0-8.4-nts-linux-x86_64.tar.gz
-sudo cp php_pyp-0.3.0-8.4-nts-linux-x86_64/pyp.so "$(php-config --extension-dir)/"
+tar -xzf php_pyp-0.3.1-8.4-nts-linux-x86_64.tar.gz
+sudo cp php_pyp-0.3.1-8.4-nts-linux-x86_64/pyp.so "$(php-config --extension-dir)/"
 echo "extension=pyp" | sudo tee /etc/php/8.4/mods-available/pyp.ini
 sudo phpenmod pyp && sudo systemctl reload php8.4-fpm   # Debian/Ubuntu
 ```

@@ -1,5 +1,5 @@
 /*
- * ProtectYourePHP native extension ("pyp") - version 0.3.0
+ * ProtectYourePHP native extension ("pyp") - version 0.3.1
  *
  *   - compile hook    runs files built with "pyp encode --require-ext": the decrypted source
  *                     goes straight to the compiler and never reaches PHP code
@@ -356,9 +356,24 @@ static int pyp_read_container(const char *path, zend_string **header, zend_strin
 	ok = 1;
 	goto done;
 text:
-	/* an ordinary PHP file practically never ends with four base64 characters: cheap test first */
-	if (pyp_is_base64_char(tail[0]) && pyp_is_base64_char(tail[1]) && pyp_is_base64_char(tail[2]) && pyp_is_base64_char(tail[3])) {
-		ok = pyp_read_armored(stream, size + 4, header, cipher);
+	/* An ordinary PHP file practically never ends with four base64 characters: cheap test first.
+	 * White space after them is allowed - editors and FTP clients often add a line break (0.3.1). */
+	{
+		unsigned char end[64];
+		zend_off_t total = size + 4, from = total > 64 ? total - 64 : 0;
+		size_t got = (size_t) (total - from), k;
+
+		if (php_stream_seek(stream, from, SEEK_SET) != 0 || !pyp_read_full(stream, (char *) end, got)) {
+			goto done;
+		}
+		k = got;
+		while (k > 0 && (end[k - 1] == ' ' || end[k - 1] == '\t' || end[k - 1] == '\r' || end[k - 1] == '\n')) {
+			k--;
+		}
+		if (k >= 4 && pyp_is_base64_char(end[k - 1]) && pyp_is_base64_char(end[k - 2])
+			&& pyp_is_base64_char(end[k - 3]) && pyp_is_base64_char(end[k - 4])) {
+			ok = pyp_read_armored(stream, total, header, cipher);
+		}
 	}
 done:
 	php_stream_close(stream);
