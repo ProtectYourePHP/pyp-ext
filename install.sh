@@ -37,7 +37,7 @@ set -uo pipefail
 
 REPO="ProtectYourePHP/pyp-ext"
 MIN_PHP="8.1"
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="1.0.1"
 
 # ---------------------------------------------------------------- options
 OPT_LIST=0; OPT_FORCE=0; OPT_UNINSTALL=0; OPT_DEPS=1; OPT_RESTART=1; OPT_YES=0; OPT_DRY=0; OPT_PREBUILT=0
@@ -228,9 +228,11 @@ install_packages() {
   info "Installing $* (log: $log) ..."
   if [ "$OPT_DRY" = 1 ]; then run "$PKG" install "$@"; return 0; fi
   case "$PKG" in
-    apt) { DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$@"; } > "$log" 2>&1 || rc=$? ;;
-    dnf) dnf install -y "$@" > "$log" 2>&1 || rc=$? ;;
-    yum) yum install -y "$@" > "$log" 2>&1 || rc=$? ;;
+    # NEEDRESTART_*: Ubuntu's needrestart would otherwise ask questions after the install (and wait forever)
+    apt) { export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1
+           apt-get update -q && apt-get install -y -q -o Dpkg::Options::=--force-confold "$@"; } < /dev/null > "$log" 2>&1 || rc=$? ;;
+    dnf) dnf install -y "$@" < /dev/null > "$log" 2>&1 || rc=$? ;;
+    yum) yum install -y "$@" < /dev/null > "$log" 2>&1 || rc=$? ;;
   esac
   if [ "$rc" = 0 ]; then ok "installed $*"; else err "package installation failed - see $log"; fi
   return "$rc"
@@ -341,6 +343,12 @@ queue_services() {  # kind version
     *) candidates=("php$v-fpm" "php-fpm" "php$vv-fpm") ;;
   esac
   for c in "${candidates[@]}"; do unit_exists "$c" && queue_restart "$c"; done
+  # Plesk runs a dedicated FPM service per domain when "dedicated FPM pool" is on, e.g.
+  # plesk-php81-fpm_shop.example.com_248 - each of them has to be restarted as well
+  if [ "$kind" = plesk ] && [ "$HAS_SYSTEMD" = 1 ]; then
+    while read -r c; do [ -n "$c" ] && queue_restart "${c%.service}"; done < <(
+      systemctl list-units --type=service --state=active --no-legend --plain "plesk-php$vv-fpm_*" 2>/dev/null | awk '{print $1}')
+  fi
   # mod_php / FastCGI / LSAPI are part of the web server
   for c in apache2 httpd lsws lshttpd; do unit_exists "$c" && svc_active "$c" && queue_restart "reload:$c"; done
   return 0
