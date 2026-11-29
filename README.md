@@ -33,6 +33,33 @@ Supported: PHP 8.1 - 8.5, NTS and ZTS, Linux x86_64, macOS, Windows x64.
 
 ## Install
 
+### Quick install on Linux servers (Plesk, cPanel, DirectAdmin, aaPanel, plain servers)
+
+One command installs or updates the extension for **every PHP version on the server** (8.1+):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ProtectYourePHP/pyp-ext/main/install.sh | sudo bash
+```
+
+`install.sh` finds the PHP installations of Plesk (`/opt/plesk/php/*`), cPanel EasyApache
+(`/opt/cpanel/ea-php*`), CloudLinux alt-php, DirectAdmin, aaPanel, Debian/Ubuntu (`/usr/bin/phpX.Y`,
+also HestiaCP, ISPConfig, KeyHelp), Remi on RHEL/Alma/Rocky and the `php` in the `PATH`. For each it
+compiles the extension (installing the compiler and the PHP development package after asking),
+falls back to the prebuilt Linux build if it cannot compile, enables it for the CLI **and**
+PHP-FPM, restarts the matching PHP-FPM services and checks that PHP loads it. Run it again to
+update; it skips versions that are already current.
+
+```bash
+sudo bash install.sh --list          # what is installed where
+sudo bash install.sh --yes           # non-interactive (installs build packages without asking)
+sudo bash install.sh --php=/opt/plesk/php/8.4/bin/php   # only one PHP
+sudo bash install.sh --version=0.3.0 --force            # a specific version
+sudo bash install.sh --uninstall
+sudo bash install.sh --help          # all options
+```
+
+The steps below do the same by hand.
+
 ### 1. Find out which build you need
 
 ```bash

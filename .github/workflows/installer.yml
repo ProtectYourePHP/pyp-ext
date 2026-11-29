@@ -1,0 +1,74 @@
+# Workflow of the split repository ProtectYourePHP/pyp-ext (lives in ext/ of the main repository).
+# Runs install.sh in real distributions: install, second run (update check), uninstall.
+name: Installer
+
+on:
+  push:
+    paths: ['install.sh', 'config.m4', '*.c', '*.h', '.github/workflows/installer.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04, ondrej PHP 8.3 + 8.4 with FPM (Debian layout, HestiaCP/ISPConfig/KeyHelp)
+            image: ubuntu:24.04
+            flags: --source=.
+            setup: |
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq software-properties-common
+              add-apt-repository -y ppa:ondrej/php
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq php8.3-cli php8.3-fpm php8.4-cli php8.4-fpm
+            check: |
+              for v in 8.3 8.4; do
+                php$v -m | grep -qx pyp
+                php-fpm$v -m | grep -qx pyp     # FPM has its own conf.d - must be enabled too
+              done
+          - name: Official php:8.4-cli image (generic, /usr/local/bin/php)
+            image: php:8.4-cli
+            flags: --source=.
+            setup: echo "nothing to prepare"
+            check: php -m | grep -qx pyp
+          - name: Official php:8.4-cli image, prebuilt build instead of compiling
+            image: php:8.4-cli
+            flags: --prebuilt --version=0.3.0
+            setup: apt-get update -qq && apt-get install -y -qq curl
+            check: php -m | grep -qx pyp
+          - name: Rocky Linux 9, Remi PHP 8.4 with FPM (RHEL/Alma)
+            image: rockylinux:9
+            flags: --source=.
+            setup: |
+              dnf install -y -q epel-release https://rpms.remirepo.net/enterprise/remi-release-9.rpm
+              dnf install -y -q php84-php-cli php84-php-fpm
+            check: |
+              /opt/remi/php84/root/usr/bin/php -m | grep -qx pyp
+              /opt/remi/php84/root/usr/sbin/php-fpm -m | grep -qx pyp
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the distribution
+        run: ${{ matrix.setup }}
+      - name: List PHP installations
+        run: bash install.sh --list
+      - name: Install
+        run: bash install.sh ${{ matrix.flags }} --yes
+      - name: Extension is loaded (CLI and FPM)
+        run: ${{ matrix.check }}
+      - name: Second run reports "up to date"
+        run: bash install.sh ${{ matrix.flags }} --yes | tee run2.txt && grep -q "up to date" run2.txt
+      - name: Uninstall
+        run: |
+          bash install.sh --uninstall --yes
+          ! bash install.sh --list | grep -Eq ' [0-9]+\.[0-9]+\.[0-9]+ '
