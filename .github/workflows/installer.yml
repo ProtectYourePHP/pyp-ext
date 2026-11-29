@@ -53,6 +53,7 @@ jobs:
             check: |
               /opt/remi/php84/root/usr/bin/php -m | grep -qx pyp
               /opt/remi/php84/root/usr/sbin/php-fpm -m | grep -qx pyp
+              test -x /opt/remi/php84/root/usr/bin/php-config   # compiled, not the prebuilt fallback
     defaults:
       run:
         shell: bash

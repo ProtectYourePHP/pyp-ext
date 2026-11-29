@@ -423,7 +423,7 @@ process() {  # entry
   if [ "$OPT_PREBUILT" = 0 ]; then
     if [ -z "$phpize" ] || [ -z "$phpconfig" ] || ! have_compiler; then
       local pkgs=(); local dp; dp="$(dev_package "$kind" "$v")"
-      [ -z "$phpize" ] && [ -n "$dp" ] && pkgs+=("$dp")
+      if { [ -z "$phpize" ] || [ -z "$phpconfig" ]; } && [ -n "$dp" ]; then pkgs+=("$dp"); fi
       [ "${#pkgs[@]}" -gt 0 ] && install_packages "${pkgs[@]}" || true
       ensure_toolchain || true
       # re-detect phpize/php-config after installing the dev package
